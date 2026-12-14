@@ -2,20 +2,21 @@
 <?= $this->include('template/v_appbar') ?>
 <div class="main-content content margin-t-4">
     <div class="card-header dflex align-center justify-end">
-        <button class="btn btn-primary dflex align-center"
-            onclick="return modalForm('Add Supplier', 'modal-lg', '<?= base_url('supplier/forms') ?>')">
+        <button class="btn btn-primary dflex align-center" onclick="modalForm('Add Supplier', 'modal-lg', '<?= getURL('supplier/forms') ?>')">
             <i class="bx bx-plus-circle margin-r-2"></i>
             <span class="fw-normal fs-7">Add New</span>
         </button>
-        <button class="btn btn-primary dflex align-center margin-l-2" onclick="return modalForm('Import Supplier', 'modal-lg', '<?= getURL('supplier/formImport') ?>')">
-                <i class="bx bx-download margin-r-2"></i>
-                <span class="fw-normal fs-7">Import</span>
-            </button>
-        <button class="btn btn-success dflex align-center margin-l-2" id="excel" name="excel" onclick="downloadexcel()">
+        
+        <button class="btn btn-primary dflex align-center margin-l-2" onclick="modalForm('Import Supplier', 'modal-lg', '<?= getURL('supplier/formImport') ?>')">
+            <i class="bx bx-download margin-r-2"></i>
+            <span class="fw-normal fs-7">Import</span>
+        </button>
+        
+        <button class="btn btn-success dflex align-center margin-l-2" onclick="window.location.href='<?= base_url('supplier/exportexcel') ?>'">
             <i class="bx bx-bookmarks margin-r-2"></i>
             <span class="fw-normal fs-7">Export Excel</span>
         </button>
-        <button class="btn btn-warning dflex align-center margin-l-2" onclick="downloadpdf()" id="pdf" name="pdf">
+        <button class="btn btn-warning dflex align-center margin-l-2" onclick="window.location.href='<?= base_url('supplier/fpdf') ?>'">
             <i class="bx bx-printer margin-r-2"></i>
             <span class="fw-normal fs-7">Export Pdf</span>
         </button>
@@ -31,6 +32,7 @@
                         <td class="tableheader">Telephone</td>
                         <td class="tableheader">Email</td>
                         <td class="tableheader">File Path</td>
+                        <td class="tableheader">Created By</td> <!-- KOLOM BARU -->
                         <td class="tableheader">Actions</td>
                     </tr>
                 </thead>
@@ -40,27 +42,31 @@
         </div>
     </div>
 </div>
-<script>
-    function downloadexcel() {
-        let button = $('#excel');
-        button.attr('disabled', true);
-        button.html('<i class="bx bx-bookmarks margin-r-2"></i><span class="fw-normal fs-7">Exporting...</span>');
-        window.location.href = '<?= base_url('supplier/export') ?>';
-        setTimeout(() => {
-            button.attr('disabled', false);
-            button.html('<i class="bx bx-bookmarks margin-r-2"></i><span class="fw-normal fs-7">Export Excel</span>');
-        }, 1000);
-    }
 
-    function downloadpdf() {
-        let button = $('#pdf');
-        button.attr('disabled', true);
-        button.html('<i class="bx bx-printer margin-r-2"></i><span class="fw-normal fs-7">downloading...</span>');
-        window.location.href = '<?= base_url('supplier/pdf') ?>';
-        setTimeout(() => {
-            button.attr('disabled', false);
-            button.html('<i class="bx bx-printer margin-r-2"></i><span class="fw-normal fs-7">Export Pdf</span>');
-        }, 1000);
+<script>
+    // Mencegah error CKEDITOR mematikan JS lain
+    var CKEDITOR = { instances: {}, replace: function() { return this; } };
+
+    function hapusSupplier(id, nama) {
+        if (confirm('Apakah Anda yakin ingin menghapus ' + nama + '?')) {
+            $.ajax({
+                type: 'POST',
+                url: '<?= base_url('supplier/delete') ?>',
+                data: { id: id },
+                dataType: 'json',
+                success: function(response) {
+                    if (response.sukses == 1) {
+                        alert(response.message);
+                        $('#dataTable').DataTable().ajax.reload();
+                    } else {
+                        alert(response.message);
+                    }
+                },
+                error: function(xhr, ajaxOptions, thrownError) {
+                    alert("Error: " + thrownError);
+                }
+            });
+        }
     }
 
     $(document).ready(function() {
@@ -70,57 +76,22 @@
                 "serverSide": true,
                 "ajax": {
                     "url": "<?= base_url('supplier/table') ?>",
-                    "type": "POST",
-                    "dataSrc": function (json) {
-                        // Ensure the data structure is correct
-                        if (!json.data) {
-                            console.error('Data structure is incorrect:', json);
-                            return [];
-                        }
-                        return json.data;
-                    }
+                    "type": "POST"
                 },
+                // PERHATIKAN: Sekarang ada 8 kolom (index 0 sampai 7)
                 "columns": [
-                    { "data": "id" },
-                    { "data": "suppliername" },
-                    { "data": "address" },
-                    { "data": "phone" },
-                    { "data": "email" },
-                    { "data": "filepath", "render": function(data, type, row) {
-                        return '<a href="' + data + '" target="_blank">' + data + '</a>';
-                    }},
-                    { "data": "actions" }
+                    { "data": 0 }, // No
+                    { "data": 1 }, // Supplier
+                    { "data": 2 }, // Address
+                    { "data": 3 }, // Telephone
+                    { "data": 4 }, // Email
+                    { "data": 5 }, // File Path
+                    { "data": 6 }, // Created By (KOLOM BARU)
+                    { "data": 7, "orderable": false } // Actions (Tombol)
                 ]
             });
         }
     });
-
-    function modalForm(title, size, url) {
-        $('#modalForm .modal-title').text(title);
-        $('#modalForm .modal-dialog').addClass(size);
-        $('#modalForm .modal-body').load(url);
-        $('#modalForm').modal('show');
-    }
-
-    function modalDelete(title, data) {
-        if (confirm('Are you sure you want to delete ' + title + '?')) {
-            $.ajax({
-                type: 'POST',
-                url: data.link + '/' + data.id,
-                dataType: 'json',
-                success: function(response) {
-                    if (response.success == 1) {
-                        alert(response.message);
-                        $('#dataTable').DataTable().ajax.reload();
-                    } else {
-                        alert(response.message);
-                    }
-                },
-                error: function(xhr, ajaxOptions, thrownError) {
-                    alert(thrownError);
-                }
-            });
-        }
-    }
 </script>
+
 <?= $this->include('template/v_footer') ?>

@@ -5,18 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $title ?></title>
-    <link rel="stylesheet" href="<?= base_url('public/css/template.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('public/css/login.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('public/css/boxicons.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('public/css/notyf.css') ?>">
+    <!-- Perbaikan: Menghapus kata 'public/' di dalam base_url() -->
+    <link rel="stylesheet" href="<?= base_url('css/template.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('css/login.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('css/boxicons.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('css/notyf.css') ?>">
 </head>
 
 <body>
     <div class="content">
         <div class="container-fluid sc-sm p-x">
             <div class="container-fluid sc-sm p-x">
-                <div class="login-logo">
-                </div>
+                <div class="login-logo"></div>
                 <div class="content-log">
                     <div class="head-log">
                         <h4>Login Now</h4>
@@ -82,174 +82,150 @@
             </div>
         </div>
     </div>
-    <input type="hidden" id="csrf_token" value="<?= base_encode(csrf_hash()) ?>">
-</body>
-
-</html>
-<script src="<?= base_url('public/js/jquery.js') ?>"></script>
-<script src="<?= base_url('public/js/bootstrap.js') ?>"></script>
-<script src="<?= base_url('public/js/editor.js') ?>"></script>
-<script src="<?= base_url('public/js/notyf.js') ?>"></script>
-<script src="<?= base_url('public/js/script.js') ?>"></script>
-<script>
-    var notif = new Notyf({
-        position: {
-            x: 'right',
-            y: 'top',
-        }
-    });
-
-    function toPage(url) {
-        window.location.href = url;
-    }
-
-    function showPass(item, val, scsm) {
-        $(item).removeClass();
-        let vale = '',
-            icn = '';
-        if (val == 'y') {
-            vale = 'n';
-            icn = 'bx bx-hide';
-            if (scsm == 'sm') {
-                $(item).siblings('#password-sm').attr('type', 'password');
-            } else {
-                $(item).siblings('#password').attr('type', 'password');
+    
+    <input type="hidden" id="csrf_token" value="<?= csrf_hash() ?>">
+    
+    <!-- Perbaikan: Menghapus kata 'public/' di dalam base_url() -->
+    <script src="<?= base_url('js/jquery.js') ?>"></script>
+    <script src="<?= base_url('js/bootstrap.js') ?>"></script>
+    <script src="<?= base_url('js/editor.js') ?>"></script>
+    <script src="<?= base_url('js/notyf.js') ?>"></script>
+    <script src="<?= base_url('js/script.js') ?>"></script>
+    
+    <script>
+        var notif = new Notyf({
+            position: {
+                x: 'right',
+                y: 'top',
             }
-        } else {
-            vale = 'y';
-            icn = 'bx bx-show';
-            if (scsm == 'sm') {
-                $(item).siblings('#password-sm').attr('type', 'text');
-            } else {
-                $(item).siblings('#password').attr('type', 'text');
-            }
-        }
-        $(item).attr('show', vale);
-        $(item).addClass(`${icn} text-dark form-append-trailing show-pass`);
-    }
-
-    function showSuccess(msg) {
-        notif.success(msg);
-    }
-
-    function showError(msg) {
-        notif.error(msg);
-    }
-
-    function showNotif(type, msg) {
-        notif.open({
-            type: type,
-            message: msg,
         });
-    }
 
-    function resetButton() {
-        setTimeout(() => {
-            $('#btn-login').removeAttr('disabled');
-            $('#btn-login-sm').removeAttr('disabled');
-            $('#btn-login').html(`
-                <i class="bx bx-door-open margin-r-2"></i>
-                <span class="fw-normal fs-7">Login</span>
-            `)
-            $('#btn-login-sm').html(`
-                <i class="bx bx-door-open margin-r-2"></i>
-                <span class="fw-normal fs-7">Login</span>
-            `)
-        }, 1000);
-    }
+        function toPage(url) {
+            window.location.href = url;
+        }
 
-    function clearForm() {
-        $('#username').val("");
-        $('#username-sm').val("");
-        $('#password').val("");
-        $('#password-sm').val("");
-    }
-
-    function login(link, username, password) {
-        $.ajax({
-            url: link,
-            type: 'post',
-            dataType: 'json',
-            data: {
-                username: username,
-                password: password,
-                <?= csrf_token() ?>: decrypter($("#csrf_token").val()),
-            },
-            success: function(res) {
-                $("#csrf_token").val(encrypter(res.csrfToken))
-                if (res.sukses == 1) {
-                    showSuccess(res.pesan)
-                    setTimeout(() => {
-                        window.location.href = res.link
-                    }, 100);
+        function showPass(item, val, scsm) {
+            $(item).removeClass();
+            let vale = '', icn = '';
+            if (val == 'y') {
+                vale = 'n';
+                icn = 'bx bx-hide';
+                if (scsm == 'sm') {
+                    $(item).siblings('#password-sm').attr('type', 'password');
                 } else {
-                    showError(res.pesan)
-                    $('#username').focus();
-                    $('#username-sm').focus();
+                    $(item).siblings('#password').attr('type', 'password');
                 }
-            },
-            error: function(xhr, ajaOptions, thrownError) {
-                showError(thrownError)
+            } else {
+                vale = 'y';
+                icn = 'bx bx-show';
+                if (scsm == 'sm') {
+                    $(item).siblings('#password-sm').attr('type', 'text');
+                } else {
+                    $(item).siblings('#password').attr('type', 'text');
+                }
             }
-        })
-        resetButton();
-        clearForm();
-    }
-
-    // Prevent Triple Click Selection
-    document.addEventListener('DOMContentLoaded', function() {
-        let clickCount = 0;
-        let clickTimer;
-
-        document.body.addEventListener('click', function(event) {
-            clickCount++;
-            clearTimeout(clickTimer);
-
-            clickTimer = setTimeout(function() {
-                clickCount = 0;
-            }, 400);
-
-            if (clickCount === 3) {
-                window.getSelection().removeAllRanges();
-                clickCount = 0;
+            $(item).attr('show', vale);
+            $(item).addClass(`${icn} text-dark show-pass`);
+            if (scsm == 'sm') {
+                $(item).addClass('form-append-trailing');
             }
+        }
+
+        function showSuccess(msg) { notif.success(msg); }
+        function showError(msg) { notif.error(msg); }
+
+        function resetButton() {
+            setTimeout(() => {
+                $('#btn-login').removeAttr('disabled');
+                $('#btn-login-sm').removeAttr('disabled');
+                $('#btn-login').html(`<i class="bx bx-door-open margin-r-2"></i><span class="fw-normal fs-7">Login</span>`);
+                $('#btn-login-sm').html(`<i class="bx bx-door-open margin-r-2"></i><span class="fw-normal fs-7">Login</span>`);
+            }, 1000);
+        }
+
+        function login(link, username, password) {
+            $.ajax({
+                url: link,
+                type: 'post',
+                dataType: 'json',
+                data: {
+                    username: username,
+                    password: password,
+                    <?= csrf_token() ?>: $("#csrf_token").val(), // Token dikirim langsung tanpa decrypter
+                },
+                success: function(res) {
+                    if (res.csrfToken) {
+                        $("#csrf_token").val(res.csrfToken); // Token diperbarui langsung tanpa encrypter
+                    }
+                    
+                    if (res.sukses == 1) {
+                        showSuccess(res.pesan);
+                        setTimeout(() => {
+                            window.location.href = res.link;
+                        }, 100);
+                    } else {
+                        showError(res.pesan);
+                        $('#password:visible, #password-sm:visible').first().trigger('focus');
+                    }
+                },
+                complete: function() {
+                    resetButton();
+                },
+                error: function(xhr, ajaxOptions, thrownError) {
+                    // Menampilkan pesan error asli di console agar mudah dilacak
+                    console.error(xhr.responseText);
+                    showError("Error: " + xhr.status + " - Cek Console (F12)");
+                }
+            });
+        }
+
+        // Prevent Triple Click Selection
+        document.addEventListener('DOMContentLoaded', function() {
+            let clickCount = 0;
+            let clickTimer;
+
+            document.body.addEventListener('click', function(event) {
+                clickCount++;
+                clearTimeout(clickTimer);
+                clickTimer = setTimeout(function() { clickCount = 0; }, 400);
+                if (clickCount === 3) {
+                    window.getSelection().removeAllRanges();
+                    clickCount = 0;
+                }
+            });
         });
-    });
 
-    $(document).ready(function() {
-        $('.show-pass').click(function() {
-            var vlue = $(this).attr('show'),
-                scsm = $(this).attr('show-size');
-            showPass($(this), vlue, scsm);
-        })
-        // login submit
-        $('#form-login').submit(function(e) {
-            e.preventDefault();
-            var spin = `
-            <i class="bx bx-loader-alt bx-spin">
-            `;
-            $('#btn-login').html(spin);
-            $('#btn-login').attr('disabled', true);
-            $('#btn-log-in').html(spin);
-            $('#btn-log-in').attr('disabled', true);
-            var link = '<?= getURL('login/auth') ?>',
-                username = $('#username').val(),
-                password = $('#password').val();
+        $(document).ready(function() {
+            $('.show-pass').click(function() {
+                var vlue = $(this).attr('show'), scsm = $(this).attr('show-size');
+                showPass($(this), vlue, scsm);
+            });
+            
+            // login submit
+            $('#form-login').submit(function(e) {
+                e.preventDefault();
+                var spin = `<i class="bx bx-loader-alt bx-spin"></i>`;
+                $('#btn-login').html(spin).attr('disabled', true);
+                
+                var link = '<?= base_url('login/auth') ?>',
+                    username = $('#username').val(),
+                    password = $('#password').val();
 
-            login(link, username, password);
-        })
-        $('#form-login-sm').submit(function(evt) {
-            evt.preventDefault();
-            var spin = `
-            <i class="bx bx-loader-alt bx-spin">
-            `;
-            $('#btn-login-sm').html(spin);
-            $('#btn-login-sm').attr('disabled', true);
-            var link = '<?= getURL('login/auth') ?>',
-                username = $('#username-sm').val(),
-                password = $('#password-sm').val();
+                login(link, username, password);
+            });
+            
+            $('#form-login-sm').submit(function(evt) {
+                evt.preventDefault();
+                var spin = `<i class="bx bx-loader-alt bx-spin"></i>`;
+                $('#btn-login-sm').html(spin).attr('disabled', true);
+                
+                var link = '<?= base_url('login/auth') ?>',
+                    username = $('#username-sm').val(),
+                    password = $('#password-sm').val();
 
-            login(link, username, password);
-        })
-    })
-</script>
+                login(link, username, password);
+            });
+        });
+    </script>
+</body>
+</html>

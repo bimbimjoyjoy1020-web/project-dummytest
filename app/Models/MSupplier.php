@@ -6,7 +6,6 @@ use CodeIgniter\Model;
 
 class MSupplier extends Model
 {
-    protected $dbs;
     protected $table = 'mssupplier';
     protected $primaryKey = 'id';
     protected $allowedFields = [
@@ -21,69 +20,73 @@ class MSupplier extends Model
         'updatedby'
     ];
 
-    public function __construct()
-    {
-        parent::__construct();
-        $this->dbs = db_connect();
-        $this->builder = $this->dbs->table($this->table);
-    }
-
     public function store($data)
     {
-        if (!$this->builder->insert($data)) {
-            log_message('error', 'Database Error: ' . json_encode($this->dbs->error()));
-            return false;
-        }
-        return true;
+        return $this->insert($data);
     }
 
-
+    // Kolom yang bisa dicari, urutannya harus sama dengan urutan kolom di tabel DataTables
     public function searchable()
     {
         return [
-            null,
-            "suppliername",
-            "address",
-            "phone",
-            "email",
-            null,
-            null,
-            null,
+            null,                       // 0. No
+            'mssupplier.suppliername',  // 1. Supplier
+            'mssupplier.address',       // 2. Address
+            'mssupplier.phone',         // 3. Telephone
+            'mssupplier.email',         // 4. Email
+            null,                       // 5. File Path (gambar, tidak dicari)
+            'msuser.fullname',          // 6. Created By (hasil join)
+            null,                       // 7. Actions
         ];
     }
 
     public function datatable()
     {
-        return $this->builder;
+        $builder = $this->db->table($this->table);
+
+        // JOIN untuk nama pembuat + subquery untuk mengambil alamat yang dicentang (isused = 1)
+        // (parameter false = jangan di-escape, supaya subquery tidak rusak)
+        $builder->select(
+            "mssupplier.*, msuser.fullname as created_by_name,
+            (SELECT d.address
+               FROM mssupplierdt d
+              WHERE d.headerid = mssupplier.id AND d.isused = 1
+              ORDER BY d.id
+              LIMIT 1) AS used_address",
+            false
+        );
+        $builder->join('msuser', 'msuser.userid = mssupplier.createdby', 'left');
+
+        return $builder;
     }
 
     public function getOne($id)
     {
-        return $this->builder->where('id', $id)->get()->getRowArray();
+        return $this->where('id', $id)->first();
     }
 
     public function edit($data, $id)
     {
-        return $this->builder->update($data, ['id' => $id]);
+        return $this->update($id, $data);
     }
 
     public function destroy($column, $value)
     {
-        return $this->builder->delete([$column => $value]);
+        return $this->where($column, $value)->delete();
     }
 
     public function getByName($name)
     {
-        return $this->builder->where("lower(suppliername)", strtolower($name))->get()->getRowArray();
+        return $this->where("lower(suppliername)", strtolower($name))->first();
     }
 
     public function getOneBy($column, $value)
     {
-        return $this->builder->where($column, $value)->get()->getRowArray();
+        return $this->where($column, $value)->first();
     }
 
     public function getAll()
     {
-        return $this->builder->get()->getResultArray();
+        return $this->findAll();
     }
 }

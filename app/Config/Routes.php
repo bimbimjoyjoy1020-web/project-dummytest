@@ -2,21 +2,22 @@
 
 use CodeIgniter\Router\RouteCollection;
 
+/**
+ * @var RouteCollection $routes
+ */
+
 // Middleware Login
 $this->auth = ['filter' => 'auth'];
 $this->noauth = ['filter' => 'noauth'];
 
-/**
- * @var RouteCollection $routes
- */
 $routes->add('/', 'User::viewLogin', $this->auth);
-
 
 // Login
 $routes->group('login', function ($routes) {
     $routes->add('', 'User::viewLogin', $this->auth);
     $routes->add('auth', 'User::loginAuth', $this->auth);
 });
+
 // Routes Master User
 $routes->group('user', function ($routes) {
     $routes->add('', 'User::index', $this->noauth);
@@ -29,7 +30,7 @@ $routes->group('user', function ($routes) {
     $routes->add('printpdf', 'User::printPDF', $this->noauth);
 });
 
-//document ROUTES
+// document ROUTES
 $routes->group('document', function ($routes) {
     $routes->add('', 'document::index', $this->noauth);
     $routes->add('table', 'document::datatable', $this->noauth);
@@ -42,13 +43,13 @@ $routes->group('document', function ($routes) {
     $routes->add('importExcel', 'document::importExcel', $this->noauth);
 });
 
-
+// Routes Master Customer
 $routes->group('customer', function ($routes) {
     $routes->add('', 'Customer::index', $this->noauth);
     $routes->add('table', 'Customer::datatable', $this->noauth);
     $routes->add('add', 'Customer::addData', $this->noauth);
-    $routes->add('form', 'Customer::forms', $this->noauth); // Form tanpa parameter
-    $routes->add('form/(:num)', 'Customer::forms/$1', $this->noauth); // Form dengan parameter
+    $routes->add('form', 'Customer::forms', $this->noauth);
+    $routes->add('form/(:num)', 'Customer::forms/$1', $this->noauth);
     $routes->add('update', 'Customer::updateData', $this->noauth);
     $routes->add('exportexcel', 'Customer::exportExcel', $this->noauth);
     $routes->add('printpdf', 'Customer::printPDF', $this->noauth);
@@ -56,6 +57,7 @@ $routes->group('customer', function ($routes) {
     $routes->add('formImport', 'Customer::formImport', $this->noauth);
     $routes->add('importExcel', 'Customer::importExcel', $this->noauth);
 });
+
 // Routes Master Category
 $routes->group('category', function ($routes) {
     $routes->add('', 'Category::index', $this->noauth);
@@ -71,21 +73,39 @@ $routes->group('category', function ($routes) {
     $routes->add('importExcel', 'Category::importExcel', $this->noauth);
 });
 
+// Routes Master Payment Method
+$routes->group('payment', function ($routes) {
+    $routes->add('', 'Payment::index', $this->noauth);
+    $routes->add('table', 'Payment::datatable', $this->noauth);
+    $routes->add('add', 'Payment::addData', $this->noauth);
+    $routes->add('form', 'Payment::forms', $this->noauth);
+    $routes->add('form/(:any)', 'Payment::forms/$1', $this->noauth);
+    $routes->add('update', 'Payment::updateData', $this->noauth);
+    $routes->add('delete', 'Payment::deleteData', $this->noauth);
+});
 
 // Routes Master Supplier
 $routes->group('supplier', function ($routes) {
     $routes->add('/', 'Supplier::index', $this->noauth);
-    $routes->add('table', 'Supplier::dataTable', $this->noauth);
+    $routes->add('table', 'Supplier::datatable', $this->noauth);
     $routes->add('forms', 'Supplier::forms', $this->noauth);
-    $routes->add('form/(:any)', 'Supplier::forms/$1', $this->noauth);
+    $routes->add('forms/(:any)', 'Supplier::forms/$1', $this->noauth);
+    $routes->add('form/(:any)', 'Supplier::forms/$1', $this->noauth); // Alias cadangan
     $routes->add('add', 'Supplier::add', $this->noauth);
     $routes->add('update', 'Supplier::update', $this->noauth);
-    $routes->add('export', 'Supplier::exportexcel', $this->noauth);
+    $routes->add('exportexcel', 'Supplier::exportexcel', $this->noauth);
     $routes->add('delete', 'Supplier::delete', $this->noauth);
-    $routes->add('pdf', 'Supplier::Fpdf', $this->noauth);
-    $routes->add('pdf/(:any)', 'Supplier::Fpdf/$1', $this->noauth);
+    $routes->add('fpdf', 'Supplier::fpdf', $this->noauth);
+    $routes->add('fpdf/(:any)', 'Supplier::fpdf/$1', $this->noauth);
     $routes->add('formImport', 'Supplier::formImport', $this->noauth);
     $routes->add('importExcel', 'Supplier::importExcel', $this->noauth);
+
+    // BARU: alamat tambahan supplier
+    $routes->add('addressform/(:any)', 'Supplier::addressForm/$1', $this->noauth);
+    $routes->add('addresstable/(:any)', 'Supplier::addressTable/$1', $this->noauth);
+    $routes->add('addresssave', 'Supplier::addressSave', $this->noauth);
+    $routes->add('addressselect', 'Supplier::addressSelect', $this->noauth);
+    $routes->add('addressdelete', 'Supplier::addressDelete', $this->noauth);
 });
 
 // Routes Master Project
@@ -103,6 +123,7 @@ $routes->group('project', function ($routes) {
     $routes->add('formImport', 'Project::formImport', $this->noauth);
     $routes->add('importExcel', 'Project::importExcel', $this->noauth);
 });
+
 // Routes Master Product
 $routes->group('product', function ($routes) {
     $routes->add('', 'Product::index', $this->noauth);
@@ -118,6 +139,7 @@ $routes->group('product', function ($routes) {
     $routes->add('importExcel', 'Product::importExcel', $this->noauth);
 });
 
+// Routes Purchase Request
 $routes->group('purchase-request', function ($routes) {
     $routes->add('', 'PurchaseRequest::index', $this->noauth);
     $routes->add('datatable', 'PurchaseRequest::datatable', $this->noauth);
@@ -134,17 +156,12 @@ $routes->group('purchase-request', function ($routes) {
     $routes->add('updatedetail', 'PurchaseRequest::updateDetail');
     $routes->add('deletedetail', 'PurchaseRequest::deleteDetail');
     $routes->add('getdetailsajax', 'PurchaseRequest::getDetailsAjax');
-    // Quick fix alias: map /purchase-request/table to datatable
     $routes->add('table', 'PurchaseRequest::datatable', $this->noauth);
 });
 
-
-
-
-// -------------------------------------------------------->
 // Log Out
 $routes->add('logout', 'User::logOut');
 
-//Export to excel routes
+// Export to excel routes
 $routes->get('Document/export', 'Document::export');
 $routes->get('Document/exportpdf', 'Document::exportpdf');

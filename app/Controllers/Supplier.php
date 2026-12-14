@@ -5,7 +5,7 @@ namespace App\Controllers;
 use App\Controllers\BaseController;
 use App\Helpers\Datatables\Datatables;
 use App\Models\MSupplier;
-use CodeIgniter\HTTP\ResponseInterface;
+use App\Models\MSupplierDt;   // BARU
 use Exception;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Fpdf\Fpdf;
@@ -15,17 +15,16 @@ class Supplier extends BaseController
     protected $db;
     protected $bc;
     protected $MSupplier;
+    protected $MSupplierDt;   // BARU
 
     public function __construct()
     {
+        $this->db = \Config\Database::connect(); 
         $this->bc = [
-            [
-                'Setting',
-                'Supplier'
-            ]
+            ['Setting', 'Supplier']
         ];
-
         $this->MSupplier = new MSupplier();
+        $this->MSupplierDt = new MSupplierDt();   // BARU
     }
 
     public function index()
@@ -59,7 +58,6 @@ class Supplier extends BaseController
     public function add()
     {
         $suppliername = $this->request->getPost('suppliername');
-        $address = $this->request->getPost('address');
         $phone = $this->request->getPost('phone');
         $email = $this->request->getPost('email');
         $filepath = $this->request->getFile('filepath');
@@ -67,55 +65,38 @@ class Supplier extends BaseController
 
         $this->db->transBegin();
         try {
-            // Validasi input
-            if (empty($suppliername))
-                throw new Exception('Masukkan nama supplier');
-            if (!preg_match('/^[a-zA-Z0-9\s\-\(\)\&\.,]+$/', $suppliername)) {
-                throw new Exception("Nama supplier mengandung karakter yang tidak diperbolehkan! Hanya huruf, angka, spasi, dan tanda - ( ) & . , yang boleh digunakan.");
-            }
-            if (empty($address))
-                throw new Exception('Masukkan alamat');
-            if (!preg_match('/^[a-zA-Z0-9\s\-\.,\!]+$/', $address)) {
-                throw new Exception("Alamat mengandung karakter yang tidak diperbolehkan! Hanya huruf, angka, spasi, dan tanda - . , ! yang boleh digunakan.");
-            }
-            if (empty($phone))
-                throw new Exception('Masukkan nomor HP');
-            if (!preg_match('/^[0-9\+\-\s]+$/', $phone)) {
-                throw new Exception("Nomor HP mengandung karakter yang tidak diperbolehkan! Hanya angka, spasi, dan tanda + - yang boleh digunakan.");
-            }
-            if (empty($email))
-                throw new Exception('Masukkan email');
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                throw new Exception("Format email tidak valid!");
+            if (empty($suppliername)) throw new Exception('Masukkan nama supplier');
+            if (empty($phone)) throw new Exception('Masukkan nomor HP');
+            if (empty($email)) throw new Exception('Masukkan email');
+
+            $fileurl = null;
+            if ($filepath && $filepath->isValid() && !$filepath->hasMoved()) {
+                $allowedExtensions = ['jpg', 'jpeg', 'png'];
+                $extension = $filepath->getExtension();
+                if (!in_array($extension, $allowedExtensions)) {
+                    throw new Exception("Format filepath tidak valid!");
+                }
+                $filename = $filepath->getRandomName();
+                $filepath->move('uploads/supplier/', $filename);
+                $fileurl = 'uploads/supplier/' . $filename;
             }
 
-            $allowedExtensions = ['jpg', 'jpeg', 'png'];
-            $extension = $filepath->getExtension();
-            if (!in_array($extension, $allowedExtensions)) {
-                throw new Exception("Format filepath tidak valid, hanya jpg, jpeg, dan png yang diperbolehkan!");
-            }
-
-            $filename = $filepath->getRandomName();
-            $filepath->move('uploads/supplier/', $filename);
-            $fileurl = 'uploads/supplier/' . $filename;
-
-            // Insert data
             $this->MSupplier->store([
                 'suppliername' => $suppliername,
-                'address' => $address,
+                'address' => '',   // kolom NOT NULL; alamat diisi lewat tombol Address (tabel mssupplierdt)
                 'phone' => $phone,
                 'email' => $email,
                 'filepath' => $fileurl,
-                'createdby' => getSession('userid'),
+                'createdby' => getSession('userid') ?: 1,   // DIPERBAIKI: ?? menjadi ?:
                 'createddate' => date('Y-m-d H:i:s'),
-                'updatedby' => getSession('userid'),
+                'updatedby' => getSession('userid') ?: 1,   // DIPERBAIKI
                 'updateddate' => date('Y-m-d H:i:s')
             ]);
 
             $res = [
-                'status' => '1',
+                'sukses' => '1',
                 'message' => 'Supplier added successfully',
-                "dbError" => db_connect()
+                "dbError" => db_connect()->error()
             ];
             $this->db->transCommit();
         } catch (Exception $e) {
@@ -133,24 +114,42 @@ class Supplier extends BaseController
 
     public function datatable()
     {
-        $table = Datatables::method([MSupplier::class, 'datatable'], 'searchable')
-            ->make();
+        // KODE STANDAR AMAN
+        $table = Datatables::method([MSupplier::class, 'datatable'], 'searchable')->make();
 
         $table->updateRow(function ($db, $no) {
-            $btn_edit = "<button type='button' class='btn btn-sm btn-warning' onclick=\"modalForm('Update User - " . $db->suppliername . "', 'modal-lg', '" . getURL('supplier/form/' . encrypting($db->id)) . "', {identifier: this})\"><i class='bx bx-edit-alt'></i></button>";
-            $btn_hapus = "<button type='button' class='btn btn-sm btn-danger' onclick=\"modalDelete('Delete User - " . $db->suppliername . "', {'link':'" . getURL('supplier/delete') . "', 'id':'" . encrypting($db->id) . "', 'pagetype':'table'})\"><i class='bx bx-trash'></i></button>";
-            $btn_print = "<button type='button' class='btn btn-sm btn-info' onclick=\"window.open('" . getURL('supplier/pdf/' . encrypting($db->id)) . "', '_blank')\"><i class='bx bx-printer'></i></button>";
+            $btn_edit = "<button type='button' class='btn btn-sm btn-warning' onclick=\"modalForm('Edit Supplier - " . $db->suppliername . "', 'modal-lg', '" . getURL('supplier/forms/' . encrypting($db->id)) . "', {identifier: this})\"><i class='bx bx-edit-alt'></i></button>";
+            $btn_hapus = "<button type='button' class='btn btn-sm btn-danger' onclick=\"hapusSupplier('" . encrypting($db->id) . "', '" . $db->suppliername . "')\"><i class='bx bx-trash'></i></button>";
+            $btn_print = "<button type='button' class='btn btn-sm btn-info' onclick=\"window.open('" . getURL('supplier/fpdf/' . encrypting($db->id)) . "', '_blank')\"><i class='bx bx-printer'></i></button>";
+
+            // BARU: tombol alamat tambahan
+            $btn_alamat = "<button type='button' class='btn btn-sm btn-success' title='Alamat tambahan' onclick=\"modalForm('Address - " . esc($db->suppliername, 'js') . "', 'modal-lg', '" . getURL('supplier/addressform/' . encrypting($db->id)) . "', {identifier: this})\"><i class='bx bx-map'></i></button>";
+
+            // Tampilkan 1 alamat saja: alamat yang dicentang di form Address.
+            // Kalau belum ada yang dicentang, pakai alamat lama di tabel supplier (kalau ada).
+            if (trim((string) $db->used_address) !== '') {
+                $alamat = esc($db->used_address);
+            } elseif (trim((string) $db->address) !== '') {
+                $alamat = esc($db->address);
+            } else {
+                $alamat = '-';
+            }
+            
             $foto_supplier = !empty($db->filepath)
-                ? "<img src='" . htmlspecialchars($db->filepath) . "' alt='foto supplier' width='50' style='border-radius: 50%; object-fit: cover;'>"
-                : "<img( src:'path/to/default.png' alt='foto supplier' width='50' height:'50' style='border-radius:50%; object-fit: cover;'>";
+                ? "<div style='display: flex; justify-content: center; align-items: center; height: 100%;'><img src='" . base_url($db->filepath) . "' alt='foto supplier' width='50' style='border-radius: 50%; object-fit: cover;'></div>"
+                : "<div style='text-align: center;'>-</div>";
+
+            $nama_pembuat = isset($db->created_by_name) ? $db->created_by_name : '-';
+                
             return [
                 $no,
                 $db->suppliername,
-                $db->address,
+                $alamat,
                 $db->phone,
                 $db->email,
                 $foto_supplier,
-                "<div style='display:flex;align-items:center;justify-content:center;'>$btn_edit&nbsp;$btn_hapus&nbsp;$btn_print</div>"
+                $nama_pembuat, 
+                "<div style='display:flex;align-items:center;justify-content:center;'>$btn_edit&nbsp;$btn_hapus&nbsp;$btn_print&nbsp;$btn_alamat</div>"   // DITAMBAH $btn_alamat
             ];
         });
         $table->toJson();
@@ -160,7 +159,6 @@ class Supplier extends BaseController
     {
         $supplierid = $this->request->getPost('id');
         $suppliername = $this->request->getPost('suppliername');
-        $address = $this->request->getPost('address');
         $phone = $this->request->getPost('phone');
         $email = $this->request->getPost('email');
         $filepath = $this->request->getFile('filepath');
@@ -168,33 +166,29 @@ class Supplier extends BaseController
 
         $this->db->transBegin();
         try {
-            // Validasi input
-            if (empty($suppliername))
-                throw new Exception('Masukkan nama supplier');
-            if (empty($address))
-                throw new Exception('Masukkan alamat');
-            if (empty($phone))
-                throw new Exception('Masukkan nomor HP');
-            if (empty($email))
-                throw new Exception('Masukkan email');
+            if (empty($suppliername)) throw new Exception('Masukkan nama supplier');
+            if (empty($phone)) throw new Exception('Masukkan nomor HP');
+            if (empty($email)) throw new Exception('Masukkan email');
 
+            $id_asli = decrypting($supplierid);
+
+            // Address tidak diubah lewat form edit (alamat utama tetap, alamat tambahan lewat tombol Address)
             $data = [
                 'suppliername' => $suppliername,
-                'address' => $address,
                 'phone' => $phone,
                 'email' => $email,
-                'updatedby' => getSession('userid'),
+                'updatedby' => getSession('userid') ?: 1,   // DIPERBAIKI
                 'updateddate' => date('Y-m-d H:i:s')
             ];
 
-            if ($filepath && $filepath->isValid()) {
+            if ($filepath && $filepath->isValid() && !$filepath->hasMoved()) {
                 $allowedExtensions = ['jpg', 'jpeg', 'png'];
                 $extension = $filepath->getExtension();
                 if (!in_array($extension, $allowedExtensions)) {
-                    throw new Exception("Format foto tidak valid, hanya jpg, jpeg, dan png yang diperbolehkan!");
+                    throw new Exception("Format foto tidak valid!");
                 }
-                $oldFilePath = $this->MSupplier->getOne($supplierid)['filepath'];
-                if (file_exists($oldFilePath)) {
+                $oldFilePath = $this->MSupplier->getOne($id_asli)['filepath'];
+                if (!empty($oldFilePath) && file_exists($oldFilePath)) {
                     unlink($oldFilePath);
                 }
                 $newName = $filepath->getRandomName();
@@ -202,45 +196,17 @@ class Supplier extends BaseController
                 $data['filepath'] = 'uploads/supplier/' . $newName;
             }
 
-            $this->MSupplier->edit($data, $supplierid);
+            $this->MSupplier->edit($data, $id_asli);
             $res = [
-                'status' => '1',
+                'sukses' => '1',
                 'message' => 'Supplier updated successfully',
                 'csrf_token' => csrf_hash(),
-                'dbError' => db_connect()
+                'dbError' => db_connect()->error()   // DIPERBAIKI: sebelumnya db_connect()
             ];
             $this->db->transCommit();
         } catch (Exception $e) {
             $res = [
-                'status' => '0',
-                'message' => $e->getMessage(),
-                'csrf_token' => csrf_hash(),
-                'dbError' => db_connect()->error()
-            ];
-            $this->db->transRollback();
-        }
-        $this->db->transComplete();
-        echo json_encode($res);
-    }
-
-    public function delete()
-    {
-        $userid = decrypting($this->request->getPost('id'));
-        $res = array();
-        $this->db->transBegin();
-        try {
-            $row = $this->MSupplier->getOne($userid);
-            if (empty($row))
-                throw new Exception("User not found!");
-            $this->MSupplier->destroy('id', $userid);
-            $res = [
-                'status' => '1',
-                'message' => 'Data deleted successfully!',
-                'dbError' => db_connect()->error()
-            ];
-        } catch (Exception $e) {
-            $res = [
-                'status' => '0',
+                'sukses' => '0',
                 'message' => $e->getMessage(),
                 'traceString' => $e->getTraceAsString(),
                 'dbError' => db_connect()->error()
@@ -251,6 +217,212 @@ class Supplier extends BaseController
         echo json_encode($res);
     }
 
+    public function delete()
+    {
+        $id = $this->request->getPost('id');
+        $res = array();
+        $this->db->transBegin();
+        try {
+            if(empty($id)) throw new Exception("ID tidak ditemukan");
+            
+            $userid = decrypting($id);
+            $row = $this->MSupplier->getOne($userid);
+            if (empty($row)) throw new Exception("Supplier not found!");
+            
+            // BARU: hapus alamat tambahan lebih dulu (aman walau FK tidak memakai CASCADE)
+            $this->MSupplierDt->destroy('headerid', $userid);
+            $this->MSupplier->destroy('id', $userid);
+            $res = [
+                'sukses' => '1',
+                'message' => 'Data deleted successfully!',
+                'dbError' => db_connect()->error()
+            ];
+            $this->db->transCommit();   // DITAMBAHKAN
+        } catch (Exception $e) {
+            $res = [
+                'sukses' => '0',
+                'message' => $e->getMessage(),
+                'traceString' => $e->getTraceAsString(),
+                'dbError' => db_connect()->error()
+            ];
+            $this->db->transRollback();
+        }
+        $this->db->transComplete();
+        echo json_encode($res);
+    }
+
+    // ==================== BARU: ALAMAT TAMBAHAN ====================
+
+    // Menampilkan form alamat (modal)
+    public function addressForm($id = '')
+    {
+        $headerId = decrypting($id);
+        $supplier = $this->MSupplier->find($headerId);
+
+        if (empty($supplier)) {
+            echo json_encode([
+                'view' => '<div class="modal-body">Supplier tidak ditemukan</div>',
+                'csrfToken' => csrf_hash()
+            ]);
+            return;
+        }
+
+        $dt['view'] = view('master/supplier/v_address', [
+            'supplier' => $supplier,
+            'headerid' => $id,   // tetap dalam bentuk terenkripsi
+        ]);
+        $dt['csrfToken'] = csrf_hash();
+        echo json_encode($dt);
+    }
+
+    // Data untuk DataTable alamat
+    public function addressTable($id = '')
+    {
+        $headerId = decrypting($id);
+
+        $table = Datatables::method([MSupplierDt::class, 'datatable'], 'searchable')
+            ->setParams([$headerId])
+            ->make();
+
+        $table->updateRow(function ($db, $no) {
+            $enc = encrypting($db->id);
+            $btn_edit = "<button type='button' class='btn btn-sm btn-warning btn-edit-address' data-id='" . $enc . "' data-address='" . esc($db->address, 'attr') . "'><i class='bx bx-edit-alt'></i></button>";
+            $btn_hapus = "<button type='button' class='btn btn-sm btn-danger btn-delete-address' data-id='" . $enc . "'><i class='bx bx-trash'></i></button>";
+
+            // Checkbox: alamat yang dicentang akan tampil di tabel utama (isused = 1)
+            $checked = ((int) $db->isused === 1) ? 'checked' : '';
+            $cek = "<div style='text-align:center;'><input type='checkbox' class='chk-used' data-id='" . $enc . "' " . $checked . " style='width:18px;height:18px;cursor:pointer;'></div>";
+
+            return [
+                $no,
+                esc($db->address),
+                $cek,
+                "<div style='display:flex;align-items:center;justify-content:center;'>$btn_edit&nbsp;$btn_hapus</div>"
+            ];
+        });
+        $table->toJson();
+    }
+
+    // Simpan alamat: kalau 'id' kosong = tambah, kalau ada = edit
+    public function addressSave()
+    {
+        $headerEnc = $this->request->getPost('headerid');
+        $idEnc     = $this->request->getPost('id');
+        $address   = trim((string) $this->request->getPost('address'));
+        $res = array();
+
+        $this->db->transBegin();
+        try {
+            if ($address === '') throw new Exception('Masukkan alamat');
+
+            $headerId = decrypting($headerEnc);
+            if (empty($this->MSupplier->getOne($headerId))) throw new Exception('Supplier tidak ditemukan');
+
+            $userId = getSession('userid') ?: 1;
+            $now = date('Y-m-d H:i:s');
+
+            if (empty($idEnc)) {
+                // TAMBAH (tanpa batas jumlah alamat)
+                // Kalau supplier belum punya alamat sama sekali, alamat pertama otomatis dicentang
+                $supplier = $this->MSupplier->getOne($headerId);
+                $otomatis = (trim((string) $supplier['address']) === '' && $this->MSupplierDt->countUsed($headerId) === 0) ? 1 : 0;
+
+                $this->MSupplierDt->store([
+                    'headerid'    => $headerId,
+                    'address'     => $address,
+                    'isused'      => $otomatis,
+                    'createdby'   => $userId,
+                    'createddate' => $now,
+                    'updatedby'   => $userId,
+                    'updateddate' => $now,
+                ]);
+                $message = 'Alamat berhasil ditambahkan';
+            } else {
+                // EDIT
+                $id = decrypting($idEnc);
+                $row = $this->MSupplierDt->getOne($id);
+                if (empty($row) || $row['headerid'] != $headerId) throw new Exception('Alamat tidak ditemukan');
+
+                $this->MSupplierDt->edit([
+                    'address'     => $address,
+                    'updatedby'   => $userId,
+                    'updateddate' => $now,
+                ], $id);
+                $message = 'Alamat berhasil diubah';
+            }
+
+            $this->db->transCommit();
+            $res = ['sukses' => '1', 'message' => $message];
+        } catch (Exception $e) {
+            $this->db->transRollback();
+            $res = ['sukses' => '0', 'message' => $e->getMessage()];
+        }
+        echo json_encode($res);
+    }
+
+    // Centang / hapus centang alamat. Hanya 1 alamat per supplier yang boleh dicentang (isused = 1)
+    public function addressSelect()
+    {
+        $idEnc = $this->request->getPost('id');
+        $used  = ($this->request->getPost('used') == '1') ? 1 : 0;
+        $res = array();
+
+        $this->db->transBegin();
+        try {
+            if (empty($idEnc)) throw new Exception('ID tidak ditemukan');
+
+            $id = decrypting($idEnc);
+            $row = $this->MSupplierDt->getOne($id);
+            if (empty($row)) throw new Exception('Alamat tidak ditemukan');
+
+            $userId = getSession('userid') ?: 1;
+
+            if ($used === 1) {
+                // nolkan dulu semua alamat milik supplier ini, baru aktifkan yang dipilih
+                $this->MSupplierDt->resetUsed($row['headerid']);
+            }
+            $this->MSupplierDt->edit([
+                'isused'      => $used,
+                'updatedby'   => $userId,
+                'updateddate' => date('Y-m-d H:i:s'),
+            ], $id);
+
+            $this->db->transCommit();
+            $res = [
+                'sukses'  => '1',
+                'message' => $used ? 'Alamat dipilih untuk tampil di tabel utama' : 'Pilihan alamat dibatalkan'
+            ];
+        } catch (Exception $e) {
+            $this->db->transRollback();
+            $res = ['sukses' => '0', 'message' => $e->getMessage()];
+        }
+        echo json_encode($res);
+    }
+
+    public function addressDelete()
+    {
+        $idEnc = $this->request->getPost('id');
+        $res = array();
+
+        $this->db->transBegin();
+        try {
+            if (empty($idEnc)) throw new Exception('ID tidak ditemukan');
+
+            $id = decrypting($idEnc);
+            if (empty($this->MSupplierDt->getOne($id))) throw new Exception('Alamat tidak ditemukan');
+
+            $this->MSupplierDt->destroy('id', $id);
+            $this->db->transCommit();
+            $res = ['sukses' => '1', 'message' => 'Alamat berhasil dihapus'];
+        } catch (Exception $e) {
+            $this->db->transRollback();
+            $res = ['sukses' => '0', 'message' => $e->getMessage()];
+        }
+        echo json_encode($res);
+    }
+
+    // ==================== AKHIR ALAMAT TAMBAHAN ====================
+
     public function exportexcel()
     {
         $data = $this->MSupplier->getAll();
@@ -259,26 +431,12 @@ class Supplier extends BaseController
         $sheet->setTitle('Supplier_Data');
 
         $headerStyle = [
-            'font' => [
-                'bold' => true,
-                'color' => ['argb' => 'FFFFFF'],
-            ],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['argb' => '4CAF50'],
-            ],
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                ],
-            ],
+            'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => '4CAF50']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
         ];
         $dataStyle = [
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                ],
-            ],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
         ];
         $headers = ['Supplier Name', 'Address', 'Phone', 'Email', 'File Path'];
         $columns = range('A', 'E');
@@ -321,11 +479,9 @@ class Supplier extends BaseController
         $pdf->AddPage();
         $pdf->SetFont('Arial', 'B', 12);
 
-        // Title
         $pdf->Cell(0, 10, 'Supplier Data Report', 0, 1, 'C');
         $pdf->Ln(10);
 
-        // Header
         $pdf->Cell(10, 10, 'No', 1, 0, 'C');
         $pdf->Cell(40, 10, 'Supplier Name', 1, 0, 'C');
         $pdf->Cell(40, 10, 'Address', 1, 0, 'C');
@@ -341,7 +497,6 @@ class Supplier extends BaseController
                 $pdf->Cell(40, 10, $data['phone'], 1, 0, 'L');
                 $pdf->Cell(60, 10, $data['email'], 1, 1, 'L');
             } else {
-                // Handle the case where $data is not an array or object
                 $pdf->Cell(0, 10, 'No data found', 1, 1, 'C');
             }
         } else {
@@ -360,17 +515,15 @@ class Supplier extends BaseController
         exit;
     }
 
-     public function formImport()
+    public function formImport()
     {
-        $dt['view'] = view('master/product/v_import', []);
+        $dt['view'] = view('master/supplier/v_import', []); 
         $dt['csrfToken'] = csrf_hash();
         echo json_encode($dt);
     }
 
-
     function importExcel()
     {
-        //untuk menangkap data yang dikirim dari front end
         $datas = json_decode($this->request->getPost('datas'));
         $res = array();
         $this->db->transBegin();
@@ -379,30 +532,21 @@ class Supplier extends BaseController
             $undfhproductarr = [];
 
             foreach ($datas as $dt) {
-
-                // validasi minimal kolom
-                if (
-                    empty($dt[0]) || // productname
-                    empty($dt[1]) || // category
-                    empty($dt[2]) || // price
-                    !isset($dt[3])   // stock (boleh 0)
-                ) {
-                    //jika terkena validasi maka produk akan tercatat dan akan dikirim ke fe datanya
+                if (empty($dt[0]) || empty($dt[1])) { 
                     $undfhproduct++;
                     $undfhproductarr[] = $dt[0] ?? '-';
                     continue;
                 }
 
-                // Simpan product
-                $this->productModel->insert([
-                    'productname' => trim($dt[0]),
-                    'category'    => trim($dt[1]),
-                    'price'       => (float) $dt[2],
-                    'stock'       => (int) $dt[3],
-                    'createddate' => date('Y-m-d H:i:s'),
-                    'createdby'   => getSession('userid'),
-                    'updateddate' => date('Y-m-d H:i:s'),
-                    'updatedby'   => getSession('userid'),
+                $this->MSupplier->insert([
+                    'suppliername' => trim($dt[0]),
+                    'address'      => trim($dt[1]),
+                    'phone'        => isset($dt[2]) ? trim($dt[2]) : '-',
+                    'email'        => isset($dt[3]) ? trim($dt[3]) : '-',
+                    'createddate'  => date('Y-m-d H:i:s'),
+                    'createdby'    => getSession('userid') ?: 1,   // DIPERBAIKI
+                    'updateddate'  => date('Y-m-d H:i:s'),
+                    'updatedby'    => getSession('userid') ?: 1,   // DIPERBAIKI
                 ]);
             }
 

@@ -1,0 +1,1 @@
+<?php echo "Apache melayani folder ini: " . __DIR__;

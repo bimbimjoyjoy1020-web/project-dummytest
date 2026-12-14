@@ -4,7 +4,8 @@
 <input type="hidden" id="csrf_token" value="<?= base_encode(csrf_hash()) ?>">
 <input type="hidden" id="list_dtids" value="">
 </body>
-<script src="<?= base_url('public/js/ckeditor5.js') ?>"></script>
+<!-- CKEditor Script DIHAPUS karena file tidak ada -->
+
 <!-- Modal Preview -->
 <div class="modal fade" id="modalprev" data-backdrop="static" data-keyboard="false" tabindex="-1"
     aria-labelledby="modalprevLabel" aria-hidden="true">
@@ -439,19 +440,6 @@
         }
     }
 
-    // socket.on('connect_error', err => {
-    //     // console.clear();
-    //     total_error++;
-    //     if (total_error > 3) {
-    //         $("#errorModalInfo").modal('show')
-    //     }
-    // })
-    // socket.on('connect', err => {
-    //     total_error = 0;
-    // $("#errorModalInfo").modal('hide');
-    // console.clear();
-    // })
-
     var notyf = new Notyf({
         position: {
             x: 'right',
@@ -877,7 +865,7 @@
                 $('.plus-message').html(datas[x]);
                 continue;
             }
-            $("#modaldeltwo-assets").append(`<span class="re-set" key="${x}" vals="${datas[x]}"></span>`);
+            $("#modaldeltwo-assets").append(`<span class="re-set" key="${key}" vals="${datas[x]}"></span>`);
         }
     }
 
@@ -1035,44 +1023,7 @@
         });
     });
 
-    // Ckeditor Init
-    const {
-        ClassicEditor,
-        Essentials,
-        Paragraph,
-        Bold,
-        Italic,
-        Font
-    } = CKEDITOR;
-
-    function initializeEditor() {
-        const editorElement = document.querySelector('#editor');
-        if (!editorElement) {
-            // Silent return to prevent errors from blocking other functionality
-            return;
-        }
-
-        ClassicEditor
-            .create(editorElement, {
-                licenseKey: 'eyJhbGciOiJFUzI1NiJ9.eyJleHAiOjE3MzQ1NjYzOTksImp0aSI6IjM2YTk2MzNhLTExMjgtNGQzOS1hNGU3LTM2ODU5OTRmM2RkOSIsInVzYWdlRW5kcG9pbnQiOiJodHRwczovL3Byb3h5LWV2ZW50LmNrZWRpdG9yLmNvbSIsImRpc3RyaWJ1dGlvbkNoYW5uZWwiOlsiY2xvdWQiLCJkcnVwYWwiLCJzaCJdLCJ3aGl0ZUxhYmVsIjp0cnVlLCJsaWNlbnNlVHlwZSI6InRyaWFsIiwiZmVhdHVyZXMiOlsiKiJdLCJ2YyI6IjM0MzgxMDhkIn0.MWBXuBAhdRKCfBEUUQnFEYmLcyoGuil9rsCWyaso-30DcQ9GUB9tRWjhRfeGjlaOiVHQl8FxX9t-SUZoBtWfeA',
-                plugins: [Essentials, Paragraph, Bold, Italic, Font],
-                toolbar: [
-                    'undo', 'redo', '|', 'bold', 'italic', '|',
-                    'fontSize', 'fontFamily', 'fontColor', 'fontBackgroundColor'
-                ]
-            })
-            .then(editor => {
-                editorInstance = editor;
-            })
-            .catch(error => {
-                console.error('Error initializing CKEditor:', error);
-            });
-    }
-
-
     $(document).ready(function () {
-        let editorInstance = null;
-
         dp();
         // load_company();
         // sideHasParent();
@@ -1267,28 +1218,6 @@
                 }
             })
         })
-        // CKEDitor Reinitialize
-        $('#modaldetail').on('shown.bs.modal', function () {
-            if (editorInstance) {
-                editorInstance.destroy().then(() => {
-                    initializeEditor();
-                }).catch(error => {
-                    console.error('Error destroying editor:', error);
-                });
-            } else {
-                initializeEditor();
-            }
-        });
-
-        $('#modaldetail').on('hidden.bs.modal', function () {
-            if (editorInstance) {
-                editorInstance.destroy().then(() => {
-                    editorInstance = null;
-                }).catch(error => {
-                    console.error('Error destroying editor:', error);
-                });
-            }
-        });
 
         // Synchronize Button
         $("#confirm-sync").on('click', function () {
@@ -2168,4 +2097,3 @@
         return teks;
     }
 </script>
-
